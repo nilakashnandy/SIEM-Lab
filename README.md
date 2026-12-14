@@ -11,6 +11,13 @@ In the demo I launched Payroll Lab and tried wrong and right PINs and recorded t
 - **Check each stage.** I checked Windows Event Viewer first, searched the Splunk index for raw events and built the dashboard once everything matched up.
 - **Turn the logs into alerts.** I set up dashboard logic to flag repeated after hours failures and made a scheduled alert for the same time frame.
 
+## Project Demo - Launch, Success and Failure Tracking
+https://github.com/user-attachments/assets/d0783090-6b33-48aa-b807-f6f38b76a2ed
+
+## Project Demo - After hours login alert
+https://github.com/user-attachments/assets/c25f6c0a-ff9b-4ac5-b18c-21782be9a922
+
+
 ```tex
 PayrollLab.exe launch -> Sysmon Operational log (1) ---------+
 Wrong or right PIN --> Windows Application log (1002/1001) --+

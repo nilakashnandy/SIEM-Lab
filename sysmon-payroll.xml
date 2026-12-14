@@ -1,0 +1,8 @@
+<Sysmon schemaversion="4.82">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <ProcessCreate onmatch="include">
+      <Image condition="is">C:\PayrollLab\PayrollLab.exe</Image>
+    </ProcessCreate>
+  </EventFiltering>
+</Sysmon>

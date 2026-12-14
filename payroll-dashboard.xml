@@ -1,0 +1,125 @@
+<form version="1.1">
+  <label>Payroll Lab Monitoring</label>
+  <description>Process starts from Sysmon and simulated sign-ins from Payroll Lab.</description>
+  <search id="payroll_activity">
+    <query><![CDATA[
+index=payroll_lab
+| rex "<Provider[^>]*?[[:space:]]Name=['\"](?<provider>[^'\"]+)['\"]"
+| rex "<EventID(?:[[:space:]][^>]*)?>(?<event_id>[0-9]+)</EventID>"
+| rex "<Data[[:space:]]+Name=['\"]User['\"]>(?<windows_user>[^<]+)</Data>"
+| rex "<Data[[:space:]]+Name=['\"]Image['\"]>(?<process_image>[^<]+)</Data>"
+| rex "<Data[[:space:]]+Name=['\"]ProcessId['\"]>(?<sysmon_pid>[0-9]+)</Data>"
+| rex "PayrollLabAuth actor=(?<app_user>[A-Za-z0-9._-]+) pid=(?<app_pid>[0-9]+)"
+| eval activity=case(
+    provider="Microsoft-Windows-Sysmon" AND event_id="1", "Process created",
+    provider="PayrollLab" AND event_id="1001", "App sign-in accepted",
+    provider="PayrollLab" AND event_id="1002", "App sign-in rejected")
+| where isnotnull(activity)
+| eval actor=coalesce(app_user, windows_user, "-"),
+       pid=coalesce(app_pid, sysmon_pid, "-"),
+       detail=case(activity="App sign-in rejected", "Invalid demo PIN",
+                   activity="App sign-in accepted", "Demo PIN accepted",
+                   true(), coalesce(process_image, "-"))
+| stats count AS events BY _time host activity actor pid detail
+    ]]></query>
+    <earliest>$range.earliest$</earliest>
+    <latest>$range.latest$</latest>
+    <refresh>30s</refresh>
+    <refreshType>delay</refreshType>
+  </search>
+  <fieldset submitButton="false">
+    <input type="time" token="range">
+      <label>Time range</label>
+      <default>
+        <earliest>-60m</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <single>
+        <title>Payroll process starts</title>
+        <search base="payroll_activity">
+          <query>| search activity="Process created" | stats sum(events) AS total | eval total=coalesce(total, 0)</query>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>App sign-ins accepted</title>
+        <search base="payroll_activity">
+          <query>| search activity="App sign-in accepted" | stats sum(events) AS total | eval total=coalesce(total, 0)</query>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>App sign-ins rejected</title>
+        <search base="payroll_activity">
+          <query>| search activity="App sign-in rejected" | stats sum(events) AS total | eval total=coalesce(total, 0)</query>
+        </search>
+        <option name="drilldown">none</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Overnight sign-in alert (11 p.m.–6 a.m. IST)</title>
+        <search>
+          <query><![CDATA[
+index=payroll_lab "PayrollLabAuth"
+| rex "<EventID(?:[[:space:]][^>]*)?>(?<event_id>[0-9]+)</EventID>"
+| rex "PayrollLabAuth actor=(?<account>[A-Za-z0-9._-]+)"
+| where event_id="1002"
+| eval ist_hour=floor((_time+19800)/3600)%24, night=floor((_time+19800-82800)/86400)
+| where ist_hour=23 OR ist_hour<6
+| stats count AS failed_attempts BY host account night
+| eval Status=if(failed_attempts>=5, "Alert threshold reached", "Below threshold")
+| sort - failed_attempts
+| appendpipe [ stats count | where count=0 | eval Status="No overnight failures" | fields Status ]
+| table Status host account failed_attempts
+| rename host AS Host account AS Account failed_attempts AS "Failed sign-ins"
+          ]]></query>
+          <earliest>-8h</earliest>
+          <latest>now</latest>
+          <refresh>30s</refresh>
+          <refreshType>delay</refreshType>
+        </search>
+        <option name="drilldown">none</option>
+        <format type="color" field="Status">
+          <colorPalette type="map">{"Alert threshold reached":#F9D0CB}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <chart>
+        <title>Activity over time</title>
+        <search base="payroll_activity">
+          <query>| timechart limit=0 sum(events) AS events by activity useother=f usenull=f</query>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleY.text">Events</option>
+        <option name="charting.drilldown">none</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Recent activity</title>
+        <search base="payroll_activity">
+          <query>| sort 20 -_time | table _time host activity actor pid detail events | rename host AS Host activity AS Activity actor AS Account pid AS PID detail AS Detail events AS Events</query>
+        </search>
+        <option name="count">10</option>
+        <option name="drilldown">none</option>
+      </table>
+    </panel>
+  </row>
+</form>

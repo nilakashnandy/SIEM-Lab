@@ -1,6 +1,6 @@
 # Payroll Lab | Windows security monitoring with Splunk
 
-I built a Windows SEIM on a demo payroll app. I used Sysmon to record events like when the app started or logged in. And Splunk to collect events together in dashboard.
+I built a Windows SEIM on a demo payroll app. I used Sysmon to record events - App start, successful login and unsuccessful login. And Splunk to collect events together in classic dashboard.
 
 In the demo I launched Payroll Lab and tried wrong and right PINs and recorded the updates dashboard. The rows shared a process ID that links both signins.
 
@@ -11,28 +11,52 @@ In the demo I launched Payroll Lab and tried wrong and right PINs and recorded t
 - **Check each stage.** I checked Windows Event Viewer first, searched the Splunk index for raw events and built the dashboard once everything matched up.
 - **Turn the logs into alerts.** I set up dashboard logic to flag repeated after hours failures and made a scheduled alert for the same time frame.
 
-## Project Demo - Launch, Success and Failure Tracking
+## Demo 1 – Application & Authentication Monitoring
 https://github.com/user-attachments/assets/d0783090-6b33-48aa-b807-f6f38b76a2ed
 
 <br><br>
 
 
-## Project Demo - After hours login alert
+## Demo 2 – After-Hours Brute-Force Detection
 https://github.com/user-attachments/assets/c25f6c0a-ff9b-4ac5-b18c-21782be9a922
 
+<br><br>
 
+## Detection Logic
 ```tex
-PayrollLab.exe launch -> Sysmon Operational log (1) ---------+
-Wrong or right PIN --> Windows Application log (1002/1001) --+
-                                                             v
-                         Universal Forwarder -> TCP 9997 -> Splunk Enterprise
-                                                             v
-                                              payroll_lab -> Classic Dashboard
+                    PayrollLab.exe
+                          |
+              +-----------+-----------+
+              |                       |
+       Application Log          Sysmon Operational
+       Event ID 1001/1002       Event ID 1
+              |                       |
+              +-----------+-----------+
+                          |
+                 Universal Forwarder
+                          |
+                      TCP 9997
+                          |
+                  Splunk Enterprise
+                          |
+                     payroll_lab
+                          |
+                  Classic Dashboard
+                          |
+              +-----------+-----------+
+              |                       |
+         VIDEO 1                  VIDEO 2
+     Login Event Monitoring    Brute-Force Detection
+              |                       |
+       Launch Event ID          5≥ Failed PIN Attempts
+       Successful Login         After Office Hours
+       Failed Login Event              |
+                               Splunk Alert Triggered
 ```
 
 The app, Sysmon and Universal forwarder ran on my Windows desktop.
 Splunk Enterprise ran in Linux container through Docker Desktop.
-I used the browser on that PC to access Splunk.
+I used browser on PC to access Splunk.
 
 ## Project files
 
@@ -147,13 +171,15 @@ index=payroll_lab earliest=-8h latest=now "PayrollLabAuth"
 | where failed_attempts>=5
 ```
 
-In **Save As → Alert**, use a scheduled search with cron `*/5 * * * *`, a range of **-8h to now**, and the trigger **Number of Results is greater than 0**. Select **For each result**, throttle for **24 hours** by `host,account,night`, and select **Add to Triggered Alerts**. The core dashboard test was verified live. The scheduled alert's live overnight trigger remains to be verified.
 
-## References
+## References & Ai Tools
 
-- [Microsoft Sysinternals Sysmon](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon)
-- [Docker Desktop host networking](https://docs.docker.com/engine/network/drivers/host/#docker-desktop) and [Splunk's Docker setup](https://splunk.github.io/docker-splunk/SETUP.html)
-- [Splunk's Windows Universal Forwarder setup](https://help.splunk.com/en/data-management/forward-data/universal-forwarder-manual/10.6/install-the-universal-forwarder/install-a-windows-universal-forwarder)
-- [Splunk Simple XML dashboard editing](https://help.splunk.com/en/splunk-enterprise/create-dashboards-and-reports/simple-xml-dashboards/10.0/create-dashboards-with-simple-xml/editing-simple-xml)
-- [Splunk scheduled alerts](https://help.splunk.com/en/splunk-enterprise/alert-and-respond/alerting-manual/10.4/create-alerts/create-scheduled-alerts)
+- Microsoft Sysinternals Sysmon
+- Docker Desktop host networking and Splunk's Docker setup
+- Splunk's Windows Universal Forwarder setup
+- Splunk Simple XML dashboard editing
+- Splunk scheduled alerts
+- Local LLM - Huihui-Qwen3.5-9B-abliterated-GGUF (Runtime - LM Studio)
+- Cloud Ai - ChatGPT Sol-6.1 (Runtime - Web Browser)
+
 

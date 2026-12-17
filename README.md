@@ -13,6 +13,7 @@ In the demo I launched Payroll Lab and tried wrong and right PINs and recorded t
 
 ## Demo 1 – Application & Authentication Monitoring
 I launch Payroll Lab and try one incorrect PIN and one correct PIN. Splunk records the launch and both signn in outcomes. All three events share the same process ID, linking them to the same app session.
+
 https://github.com/user-attachments/assets/d0783090-6b33-48aa-b807-f6f38b76a2ed
 
 <br><br>
@@ -20,6 +21,7 @@ https://github.com/user-attachments/assets/d0783090-6b33-48aa-b807-f6f38b76a2ed
 
 ## Demo 2 – After hours Brute Force Detection
 I simulate a brute force attempt by entering five incorrect PINs during after hours. Splunk flags five or more failed sign-ins for the same account and device within the 11 p.m. to 6 a.m. IST window.
+
 https://github.com/user-attachments/assets/c25f6c0a-ff9b-4ac5-b18c-21782be9a922
 
 <br><br>
